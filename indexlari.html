@@ -1,0 +1,563 @@
+<title>Lintasan Lari</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: goal card on top (distance + predicted time), a tab strip, one working panel at a time.
+   Track-lane motif lives only on the goal card. Zone colors are semantic, separate from the cobalt accent. */
+:root{
+  --bg:#EDF1F5; --surface:#FFFFFF; --surface2:#E3E9EF; --fg:#0F1B27; --muted:#566879; --line:#CBD5DF;
+  --accent:#1A5BCC; --accent-fg:#FFFFFF; --good:#1B7F53; --warn:#9A6408; --bad:#B8322A;
+  --z1:#6F93AB; --z2:#2F9E6E; --z3:#C99A12; --z4:#E0701F; --z5:#D13F3A;
+  --font-display:'Barlow Condensed','Arial Narrow',sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B141D; --surface:#132130; --surface2:#1B2C3F; --fg:#E6EDF4; --muted:#91A3B5; --line:#26384B;
+    --accent:#5C9DFF; --accent-fg:#06121F; --good:#4CC38A; --warn:#E3B04B; --bad:#F0776B;
+    --z1:#8DB0C7; --z2:#4CC38A; --z3:#E3B53C; --z4:#F08A3E; --z5:#EF6A64;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B141D; --surface:#132130; --surface2:#1B2C3F; --fg:#E6EDF4; --muted:#91A3B5; --line:#26384B;
+  --accent:#5C9DFF; --accent-fg:#06121F; --good:#4CC38A; --warn:#E3B04B; --bad:#F0776B;
+  --z1:#8DB0C7; --z2:#4CC38A; --z3:#E3B53C; --z4:#F08A3E; --z5:#EF6A64;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:15px; line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:20px 56px;
+}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3,p{margin:0}
+h2{font-family:var(--font-display);font-size:26px;font-weight:700;letter-spacing:.02em;text-wrap:balance;line-height:1.1}
+h3{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand b{font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.brand span{color:var(--muted);font-size:13px}
+
+.goal{position:relative;overflow:hidden;background:var(--accent);color:var(--accent-fg);border-radius:12px;padding:18px 18px 22px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between}
+.goal::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,transparent 0 17px,rgba(255,255,255,.16) 17px 19px)}
+.goal>*{position:relative;z-index:1}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.big{font-family:var(--font-display);font-weight:700;font-size:84px;line-height:.95;letter-spacing:.01em}
+.big small{font-size:28px;margin-left:6px;font-weight:600}
+.when{margin-top:6px;font-size:14px}
+.goal-side{display:flex;gap:24px;padding-bottom:4px}
+.goal-side div{display:flex;flex-direction:column}
+.goal-side span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.goal-side b{font-family:var(--font-display);font-size:34px;font-weight:700;line-height:1.1}
+
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font:600 14px var(--font-body);padding:11px 14px 9px;cursor:pointer;min-height:44px}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.tab:hover{color:var(--fg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.panel{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat span{font-size:12px;color:var(--muted)}
+.stat b{font-family:var(--font-display);font-size:30px;font-weight:700;line-height:1.1}
+.stat small{font-size:13px;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.status::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.status.good{color:var(--good)} .status.warn{color:var(--warn)} .status.bad{color:var(--bad)}
+.note{background:var(--surface2);border-radius:8px;padding:10px 12px;font-size:14px}
+.note b{font-weight:600}
+.btn{min-height:46px;padding:10px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);font:600 15px var(--font-body);cursor:pointer}
+.btn.ghost{background:none;color:var(--fg);border-color:var(--line)}
+.btn.danger{background:none;color:var(--bad);border-color:var(--bad)}
+.goal .btn{background:var(--accent-fg);color:var(--accent);border-color:var(--accent-fg)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+.week{display:flex;flex-direction:column}
+.whead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0 6px}
+.whead h3{color:var(--fg)}
+.prow{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.prow.rest{padding:7px 0;color:var(--muted);font-size:13px}
+.pdate b{display:block;font-weight:600}
+.pdate span{font-size:12px;color:var(--muted)}
+.ptitle{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted)}
+.tag::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c,var(--muted))}
+.pmeta{font-size:13px;color:var(--muted);margin-top:2px}
+.pkm{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-size:26px;font-weight:700;line-height:1}
+.pkm small{font-size:14px;font-weight:600;color:var(--muted);margin-left:2px}
+.chk{width:22px;height:22px;accent-color:var(--accent);cursor:pointer;flex:0 0 auto}
+.t-easy{--c:var(--z2)} .t-long{--c:var(--accent)} .t-tempo{--c:var(--z4)} .t-interval{--c:var(--z5)} .t-shake{--c:var(--z1)} .t-race{--c:var(--fg)}
+
+.scroll{overflow-x:auto;max-width:100%}
+.scroll.tall{max-height:440px;overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.wrapt{white-space:normal;min-width:150px}
+.zchip{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:6px;font-family:var(--font-display);font-weight:700;font-size:18px;color:#fff;background:var(--c)}
+:root[data-theme="dark"] .zchip{color:#06121F}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .zchip{color:#06121F}}
+
+ul.list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label,.lbl{font-size:13px;font-weight:600}
+.field .hint{font-size:12px;color:var(--muted)}
+input[type=number],input[type=date],select{width:100%;min-height:44px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit}
+.timeset{display:flex;gap:6px}
+.timeset input{min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;min-width:48px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:600 14px var(--font-body);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.check{display:flex;gap:10px;align-items:flex-start}
+.check input{margin-top:3px;width:20px;height:20px;accent-color:var(--accent)}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+@media (max-width:480px){.big{font-size:68px}.goal-side b{font-size:30px}.prow{grid-template-columns:64px minmax(0,1fr) auto}}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header class="brand"><b>Lintasan</b><span>Pelatih lari untuk 5K sampai maraton</span></header>
+
+  <section class="goal" id="goal" aria-live="polite"></section>
+
+  <nav class="tabs" role="tablist" aria-label="Menu">
+    <button class="tab" role="tab" data-tab="rencana">Rencana</button>
+    <button class="tab" role="tab" data-tab="zona">Zona</button>
+    <button class="tab" role="tab" data-tab="hari-h">Hari-H</button>
+    <button class="tab" role="tab" data-tab="kalkulator">Kalkulator</button>
+    <button class="tab" role="tab" data-tab="atur">Atur</button>
+  </nav>
+
+  <main>
+    <section class="panel" id="p-rencana"></section>
+    <section class="panel" id="p-zona" hidden></section>
+    <section class="panel" id="p-hari-h" hidden></section>
+
+    <section class="panel" id="p-kalkulator" hidden>
+      <div class="card">
+        <h2>Hitung pace dan prediksi</h2>
+        <p class="muted small">Masukkan satu lari terbarumu. Prediksi memakai rumus Riegel dan paling akurat untuk jarak yang tidak terlalu jauh dari lari acuan.</p>
+        <div class="form">
+          <div class="field"><label for="cKm">Jarak (km)</label><input id="cKm" type="number" inputmode="decimal" step="0.01" min="0" placeholder="mis. 5"></div>
+          <div class="field"><label for="cH">Waktu (j : m : d)</label>
+            <div class="timeset"><input id="cH" type="number" inputmode="numeric" min="0" placeholder="j" aria-label="jam"><input id="cM" type="number" inputmode="numeric" min="0" max="59" placeholder="m" aria-label="menit"><input id="cS" type="number" inputmode="numeric" min="0" max="59" placeholder="d" aria-label="detik"></div></div>
+        </div>
+        <div class="out" id="cOut"></div>
+        <div class="scroll"><table id="cTable"></table></div>
+      </div>
+      <div class="card">
+        <h2>Dari pace ke waktu finis</h2>
+        <div class="form">
+          <div class="field"><label for="pM">Pace (menit : detik per km)</label>
+            <div class="timeset"><input id="pM" type="number" inputmode="numeric" min="2" max="20" placeholder="m" aria-label="menit"><input id="pS" type="number" inputmode="numeric" min="0" max="59" placeholder="d" aria-label="detik"></div></div>
+        </div>
+        <div class="scroll"><table id="pTable"></table></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-atur" hidden>
+      <div class="card">
+        <h2>Target lomba</h2>
+        <div class="field"><span class="lbl">Jarak</span>
+          <div class="chips" id="goalChips"></div></div>
+        <div class="form">
+          <div class="field"><label for="goalCustom">Jarak lain (km)</label><input id="goalCustom" type="number" inputmode="decimal" step="0.1" min="1" max="100"></div>
+          <div class="field"><label for="raceDate">Tanggal lomba</label><input id="raceDate" type="date"></div>
+          <div class="field"><label for="startDate">Mulai latihan</label><input id="startDate" type="date"></div>
+        </div>
+        <div class="field"><span class="lbl">Hari latihan</span>
+          <div class="chips" id="dayChips"></div>
+          <span class="hint">Lari panjang jatuh di hari Minggu, atau Sabtu bila Minggu tidak dipilih.</span></div>
+      </div>
+      <div class="card">
+        <h2>Profil</h2>
+        <div class="form">
+          <div class="field"><label for="age">Usia</label><input id="age" type="number" inputmode="numeric" min="10" max="90"></div>
+          <div class="field"><label for="weight">Berat (kg)</label><input id="weight" type="number" inputmode="decimal" min="30" max="200"></div>
+          <div class="field"><label for="height">Tinggi (cm)</label><input id="height" type="number" inputmode="numeric" min="120" max="220"></div>
+          <div class="field"><label for="hrRest">HR istirahat</label><input id="hrRest" type="number" inputmode="numeric" min="35" max="100" placeholder="opsional"><span class="hint">Ukur saat bangun tidur.</span></div>
+          <div class="field"><label for="hrMax">HR maksimum</label><input id="hrMax" type="number" inputmode="numeric" min="140" max="230" placeholder="opsional"><span class="hint">Kosong = 220 dikurangi usia.</span></div>
+        </div>
+        <p class="note small" id="derived"></p>
+      </div>
+      <div class="card">
+        <h2>Kondisi lari saat ini</h2>
+        <p class="muted small">Masukkan satu lari terbarumu (jarak dan waktu, misalnya dari Strava atau jam lari). Dipakai untuk memprediksi pace dan zona.</p>
+        <div class="form">
+          <div class="field"><label for="refKm">Lari acuan (km)</label><input id="refKm" type="number" inputmode="decimal" step="0.01" min="1"></div>
+          <div class="field"><label for="refH">Waktu acuan (j : m : d)</label>
+            <div class="timeset"><input id="refH" type="number" inputmode="numeric" min="0" aria-label="jam"><input id="refM" type="number" inputmode="numeric" min="0" max="59" aria-label="menit"><input id="refS" type="number" inputmode="numeric" min="0" max="59" aria-label="detik"></div></div>
+          <div class="field"><label for="longest">Lari terjauh baru-baru ini (km)</label><input id="longest" type="number" inputmode="decimal" step="0.5" min="1"></div>
+          <div class="field"><label for="breakWeeks">Sudah berhenti lari (minggu)</label><input id="breakWeeks" type="number" inputmode="numeric" min="0" max="52"></div>
+          <div class="field"><label for="level">Level</label>
+            <select id="level"><option value="pemula">Pemula</option><option value="menengah">Menengah</option></select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="runwalk"><span>Pakai pola lari-jalan (lari 4 menit, jalan 1 menit) di lari panjang dan hari lomba. Cocok untuk pemula.</span></label>
+      </div>
+      <div class="card">
+        <h2>Tambah rencana</h2>
+        <p class="small" id="missing"></p>
+        <div class="actions"><button type="button" class="btn" id="makePlan">Buat rencana</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var DAY=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+var MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+var GOALS=[[5,'5K'],[10,'10K'],[21.0975,'21K'],[42.195,'42K']];
+var DEF={age:'',weight:'',height:'',hrRest:'',hrMax:'',refKm:'',refH:'',refM:'',refS:'',breakWeeks:'',longest:'',
+  level:'pemula',days:[],goal:0,raceDate:'',startDate:'',runwalk:true,done:{},planOn:false};
+var KEY='lintasan.v2';
+var confirmDel=false;
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);var s={};for(var k in DEF)s[k]=(o&&o[k]!==undefined)?o[k]:DEF[k];return s}}catch(e){}
+  var c={};for(var k2 in DEF)c[k2]=DEF[k2];return c}
+var S=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ---------- helpers ---------- */
+function pd(s){var p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2],12)}
+function addD(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x}
+function diffD(a,b){return Math.round((b-a)/864e5)}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fdShort(d){return d.getDate()+' '+MON[d.getMonth()]}
+function half(n){return Math.round(n*2)/2}
+function km(n){return (Math.round(n*10)/10).toString().replace('.',',')}
+function mmss(s){s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function hms(s){s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+function num(sel){var v=parseFloat(String($(sel).value).replace(',','.'));return isFinite(v)?v:0}
+function capFor(g){return g<=5?8:g<=10?12:g<=21.1?18:Math.min(32,g*.75)}
+function distLabel(g){for(var i=0;i<GOALS.length;i++)if(Math.abs(GOALS[i][0]-g)<.01)return GOALS[i][1];return km(g)+' km'}
+
+/* ---------- completeness ---------- */
+function missing(){
+  var m=[];
+  if(!(+S.goal>0))m.push('jarak target');
+  if(!S.raceDate)m.push('tanggal lomba');
+  if(!S.startDate)m.push('tanggal mulai latihan');
+  else if(S.raceDate&&diffD(pd(S.startDate),pd(S.raceDate))<1)m.push('tanggal mulai harus sebelum tanggal lomba');
+  if(!S.days.length)m.push('hari latihan');
+  if(!(+S.age>0))m.push('usia');
+  if(!(+S.refKm>0&&((+S.refH||0)*3600+(+S.refM||0)*60+(+S.refS||0))>0))m.push('lari acuan (jarak dan waktu)');
+  if(!(+S.longest>0))m.push('lari terjauh baru-baru ini');
+  return m;
+}
+function active(){return !!S.planOn&&missing().length===0}
+
+/* ---------- model ---------- */
+function model(){
+  var D=+S.refKm;
+  var T=(+S.refH||0)*3600+(+S.refM||0)*60+(+S.refS||0);
+  var pred=function(d){return T*Math.pow(d/D,1.06)};
+  var d60=D*Math.pow(3600/T,1/1.06);var tp=3600/d60;
+  var hrMax=S.hrMax?+S.hrMax:220-(+S.age||20);var rest=S.hrRest?+S.hrRest:0;
+  var hr=function(p){return rest?Math.round(rest+(hrMax-rest)*p):Math.round(hrMax*p)};
+  var defs=[
+    {z:1,n:'Pemulihan',lo:.5,hi:.6,f:1.28,s:1.45,use:'Jalan cepat, pemanasan, pendinginan'},
+    {z:2,n:'Santai',lo:.6,hi:.7,f:1.12,s:1.28,use:'Lari santai dan lari panjang'},
+    {z:3,n:'Stabil',lo:.7,hi:.8,f:1.03,s:1.12,use:'Pace lomba half dan maraton'},
+    {z:4,n:'Tempo',lo:.8,hi:.9,f:.97,s:1.03,use:'Lari tempo di ambang laktat'},
+    {z:5,n:'Interval',lo:.9,hi:1,f:.88,s:.96,use:'Interval pendek dan finis kuat'}];
+  var zones=defs.map(function(z){return {z:z.z,n:z.n,use:z.use,
+    hr:hr(z.lo)+'–'+hr(z.hi),pct:Math.round(z.lo*100)+'–'+Math.round(z.hi*100)+'%',
+    pace:mmss(tp*z.f)+'–'+mmss(tp*z.s)}});
+  var G=+S.goal;var raw=pred(G);
+  return {T:T,D:D,pred:pred,tp:tp,hr:hr,hrMax:hrMax,rest:rest,zones:zones,G:G,target:raw,safe:raw*1.05,pace:raw/G};
+}
+
+/* ---------- plan ---------- */
+function buildPlan(M){
+  var race=pd(S.raceDate),start=pd(S.startDate),notes=[];
+  var days=diffD(start,race);
+  if(!(days>=1))return {error:'Tanggal mulai latihan harus sebelum tanggal lomba. Ubah di menu Atur.'};
+  if(days>168){start=addD(race,-168);days=168;notes.push('Rencana dibatasi 24 minggu terakhir sebelum lomba.')}
+  var G=M.G,cap=capFor(G);
+  var bw=+S.breakWeeks||0;var bf=bw>=4?.85:bw>=2?.92:1;
+  var L0=Math.max(4,half((+S.longest||5)*bf));
+  if(bw>=2)notes.push('Setelah jeda '+bw+' minggu, sesi pertama dibuat sekitar '+Math.round((1-bf)*100)+'% lebih pendek dari lari terjauhmu. Naik bertahap, jangan melompat.');
+  var taperLen=Math.min(G<=5?3:G<=10?5:G<=21.1?7:10,Math.floor(days*.4));
+  var sel=S.days.slice().sort();
+  var longDow=sel.indexOf(0)>=0?0:sel.indexOf(6)>=0?6:sel[sel.length-1];
+  var growth=days<21?1.2:1.12;
+  var rows=[],base=null,count=0,peak=0,lastLong=L0;
+  for(var i=0;i<=days;i++){
+    var d=addD(start,i),dow=d.getDay(),left=days-i,w=Math.floor(i/7);
+    var r={date:d,iso:iso(d),w:w,left:left,type:'rest',km:0,taper:false};
+    if(left===0){r.type='race';r.km=G}
+    else if(sel.indexOf(dow)>=0){
+      var taper=left<=taperLen;r.taper=taper;
+      var ref=base||L0;var easyKm=Math.min(10,Math.max(3,half(ref*.5)));
+      if(left===2&&days>=4){r.type='rest';r.note='Istirahat total, makan karbo cukup'}
+      else if(left===1&&days>=3){r.type='shake';r.km=G<=5?2:3}
+      else if(dow===longDow){
+        r.type='long';
+        if(taper){r.km=Math.max(3,Math.min(lastLong,half(G*.4)))}
+        else{
+          count++;
+          var cut=false;
+          if(count===1)base=L0;
+          else if(count%4===0)cut=true;
+          else base=Math.min(cap,half(base*growth));
+          r.km=cut?half(base*.75):base;lastLong=r.km;peak=Math.max(peak,r.km);
+        }
+      }else{r.type='easy';r.km=taper?Math.max(3,half(easyKm*.7)):easyKm}
+    }
+    rows.push(r);
+  }
+  if(!peak)peak=L0;
+  if(S.level==='menengah'&&days>=14){
+    var wk={};rows.forEach(function(r){if(r.type==='easy'&&!r.taper){(wk[r.w]=wk[r.w]||[]).push(r)}});
+    var qi=0;Object.keys(wk).sort(function(a,b){return a-b}).forEach(function(k){
+      if(wk[k].length>=2){var r=wk[k][0];r.type=qi%2===0?'tempo':'interval';r.q=qi;qi++}});
+  }
+  var weeks=[];rows.forEach(function(r){(weeks[r.w]=weeks[r.w]||{rows:[],km:0}).rows.push(r);weeks[r.w].km+=r.km});
+  var ratio=peak/cap;
+  var ready=ratio>=.85?{c:'good',t:'Siap',d:'Lari terpanjang di rencana sudah mendekati kebutuhan jarak ini. Fokus pada pace dan pemulihan.'}
+    :ratio>=.6?{c:'good',t:'Cukup',d:'Dasarnya cukup. Disiplin di sesi panjang dan jangan menambah sesi ekstra.'}
+    :ratio>=.4?{c:'warn',t:'Menantang',d:'Waktu persiapan terbatas untuk jarak ini. Target finis nyaman, bukan waktu terbaik.'}
+    :{c:'bad',t:'Sangat ambisius',d:'Lari terpanjang di rencana baru '+Math.round(ratio*100)+'% dari yang ideal. Pilih tujuan finis saja dengan lari-jalan dan pace santai, atau pertimbangkan jarak lebih pendek atau tanggal yang digeser.'};
+  var total=rows.reduce(function(a,r){return a+r.km},0);
+  return {rows:rows,weeks:weeks,notes:notes,days:days,peak:peak,cap:cap,ready:ready,total:total,taperLen:taperLen,start:start};
+}
+
+function info(r,M){
+  var z=M.zones,t=M.tp,mins=function(k,f){return Math.round(k*t*f/60)};
+  switch(r.type){
+    case 'easy':return {t:'Lari santai',m:'Z2 · HR '+z[1].hr+' · pace ±'+z[1].pace+' · ±'+mins(r.km,1.2)+' mnt'};
+    case 'long':{
+      var rw=S.runwalk&&S.level==='pemula'?' · lari 4′ jalan 1′':'';
+      return {t:r.taper?'Lari panjang ringan':'Lari panjang',m:'Z2 · HR '+z[1].hr+rw+' · ±'+mins(r.km,1.22)+' mnt'}}
+    case 'tempo':{var mm=Math.min(30,15+5*(r.q||0));return {t:'Lari tempo',m:'10′ santai · '+mm+'′ di Z4 (HR '+z[3].hr+') · 10′ pendinginan'}}
+    case 'interval':{var n=Math.min(6,4+Math.floor((r.q||0)/2));return {t:'Interval',m:'10′ pemanasan · '+n+'× 3′ cepat di Z5 (HR '+z[4].hr+'), jog 2′ · 10′ pendinginan'}}
+    case 'shake':return {t:'Shakeout',m:'Lari sangat ringan, Z1–Z2 · HR '+z[0].hr+' · tubuh dibangunkan, bukan dilatih'};
+    case 'race':return {t:'Hari lomba',m:'Target '+hms(M.target)+' · pace '+mmss(M.pace)+'/km'};
+    default:return {t:r.note||'Istirahat',m:''};
+  }
+}
+var TAG={easy:'Santai',long:'Panjang',tempo:'Tempo',interval:'Interval',shake:'Shakeout',race:'Lomba'};
+var LAST=null;
+
+/* ---------- render ---------- */
+function renderGoal(M){
+  var race=pd(S.raceDate),today=new Date();today=new Date(today.getFullYear(),today.getMonth(),today.getDate(),12);
+  var left=diffD(today,race);
+  var when=DAY[race.getDay()]+', '+fdShort(race)+' '+race.getFullYear()+' · '+(left>0?left+' hari lagi':left===0?'hari ini':'sudah lewat');
+  $('#goal').innerHTML='<div><span class="eyebrow">Target lomba</span><div class="big num">'+km(M.G)+'<small>km</small></div><div class="when">'+when+'</div></div>'+
+    '<div class="goal-side"><div><span>Target waktu</span><b class="num">'+hms(M.target)+'</b></div><div><span>Pace</span><b class="num">'+mmss(M.pace)+'/km</b></div></div>';
+}
+function renderPlan(M){
+  var P=buildPlan(M);LAST=P;var el=$('#p-rencana');
+  if(P.error){el.innerHTML='<div class="card"><h2>Rencana latihan</h2><p class="note">'+P.error+'</p></div>';return}
+  var h='<div class="card"><h2>Rencana '+distLabel(M.G)+'</h2><div class="grid">'+
+    '<div class="stat"><span>Waktu persiapan</span><b class="num">'+P.days+'</b><small>hari, mulai '+fdShort(P.start)+'</small></div>'+
+    '<div class="stat"><span>Lari terpanjang</span><b class="num">'+km(P.peak)+' km</b><small>dari ideal ±'+km(P.cap)+' km</small></div>'+
+    '<div class="stat"><span>Total di rencana</span><b class="num">'+km(P.total)+' km</b><small id="prog"></small></div></div>'+
+    '<div class="status '+P.ready.c+'">'+P.ready.t+'</div><p class="small">'+P.ready.d+'</p>';
+  P.notes.forEach(function(n){h+='<p class="note small">'+n+'</p>'});
+  h+='<p class="note small"><b>Aturan harian.</b> Kalau HR melewati zona target, jalan dulu sampai turun. Nyeri tajam di lutut atau tulang kering berarti sesi itu dilewati.</p></div>';
+  h+='<div class="card">';
+  P.weeks.forEach(function(wk,wi){
+    var a=wk.rows[0].date,b=wk.rows[wk.rows.length-1].date;
+    h+='<div class="week"><div class="whead"><h3>Minggu '+(wi+1)+' · '+fdShort(a)+(wk.rows.length>1?'–'+fdShort(b):'')+'</h3><span class="small muted num">'+km(wk.km)+' km</span></div>';
+    wk.rows.forEach(function(r){
+      var dt='<div class="pdate"><b>'+DAY[r.date.getDay()]+'</b><span>'+fdShort(r.date)+'</span></div>';
+      if(r.type==='rest'){
+        h+='<div class="prow rest">'+dt+'<div>'+(r.note||'Istirahat')+'</div><div></div></div>';return}
+      var f=info(r,M);var ck=S.done[r.iso]?' checked':'';
+      h+='<div class="prow">'+dt+'<div><div class="ptitle">'+f.t+' <span class="tag t-'+r.type+'">'+TAG[r.type]+'</span></div><div class="pmeta">'+f.m+'</div></div>'+
+        '<div class="pkm num">'+km(r.km)+'<small>km</small><input type="checkbox" class="chk" data-iso="'+r.iso+'" aria-label="Tandai selesai '+DAY[r.date.getDay()]+' '+fdShort(r.date)+'"'+ck+'></div></div>';
+    });
+    h+='</div>';
+  });
+  h+='</div>';
+  h+='<div class="card"><h3>Kelola rencana</h3><p class="small muted">Menghapus rencana mengosongkan target, tanggal, hari latihan, dan centang sesi. Profil dan lari acuanmu tetap tersimpan.</p><div class="actions">'+
+    (confirmDel?'<button type="button" class="btn danger" data-act="del">Ya, hapus rencana</button><button type="button" class="btn ghost" data-act="cancel">Batal</button>':'<button type="button" class="btn ghost" data-act="del">Hapus rencana</button>')+'</div></div>';
+  el.innerHTML=h;updateProg();
+}
+function renderEmpty(){
+  var m=missing();
+  var why=S.planOn&&m.length?'<p class="note small"><b>Data belum lengkap.</b> Isi: '+m.join(', ')+'.</p>':'';
+  var card=function(t){return '<div class="card"><h2>'+t+'</h2><p class="muted small">Belum ada rencana. Tambahkan saat kamu siap mulai latihan: pilih jarak target, tanggal lomba, hari latihan, dan masukkan satu lari terbarumu.</p>'+why+'<div class="actions"><button type="button" class="btn" data-go="atur">Tambah rencana</button></div></div>'};
+  $('#goal').innerHTML='<div><span class="eyebrow">Lintasan Lari</span><div class="when" style="font-size:20px;margin-top:4px">Belum ada rencana latihan.</div><div class="when">Tambahkan saat kamu siap mulai.</div></div><div><button type="button" class="btn" data-go="atur">Tambah rencana</button></div>';
+  $('#p-rencana').innerHTML=card('Rencana latihan');
+  $('#p-zona').innerHTML=card('Zona detak jantung');
+  $('#p-hari-h').innerHTML=card('Strategi hari lomba');
+}
+function updateProg(){
+  if(!LAST||!LAST.rows)return;var el=$('#prog');if(!el)return;
+  var s=LAST.rows.filter(function(r){return r.type!=='rest'});
+  var d=s.filter(function(r){return S.done[r.iso]}).length;
+  el.textContent=d+' dari '+s.length+' sesi selesai';
+}
+function renderZones(M){
+  var h='<div class="card"><h2>Zona detak jantung</h2><p class="muted small">HR maksimum '+M.hrMax+' bpm'+(M.rest?', HR istirahat '+M.rest+' bpm (metode Karvonen)':' (perkiraan dari usia)')+'. Pace dihitung dari kemampuan 60 menitmu, ±'+mmss(M.tp)+'/km. Utamakan HR dan rasa lelah. Pace hanya patokan, dan akan melambat saat panas.</p>'+
+    '<div class="scroll"><table><thead><tr><th>Zona</th><th>Fungsi</th><th>HR (bpm)</th><th>Pace /km</th></tr></thead><tbody>';
+  M.zones.forEach(function(z){h+='<tr><td><span class="zchip" style="--c:var(--z'+z.z+')">'+z.z+'</span></td><td class="wrapt"><b>'+z.n+'</b><div class="small muted">'+z.use+'</div></td><td class="num">'+z.hr+'<div class="small muted">'+z.pct+'</div></td><td class="num">'+z.pace+'</td></tr>'});
+  h+='</tbody></table></div></div>';
+  h+='<div class="card"><h3>Cara memakainya</h3><ul class="list small"><li>80% latihan di Z2. Kalau masih bisa bicara kalimat utuh, kamu di zona yang benar.</li><li>Z4 dan Z5 hanya untuk sesi tempo dan interval, itu pun hanya di level menengah.</li><li>HR bisa naik 5–10 bpm saat panas, kurang tidur, atau dehidrasi. Turunkan pace, jangan paksa angkanya.</li><li>Rumus usia hanya perkiraan. Kalau jam tanganmu pernah mencatat HR tertinggi saat lari ngebut, masukkan angka itu di menu Atur.</li></ul></div>';
+  $('#p-zona').innerHTML=h;
+}
+function renderRace(M){
+  var G=M.G,total=M.target,n=Math.ceil(G-1e-9),arr=[],full=Math.floor(G+1e-9);
+  for(var k=1;k<=n;k++){var len=k<=full?1:G-full;var mid=(k-1+len/2)/G;arr.push({k:k,len:len,mid:mid,f:mid<.2?1.03:mid>.85?.99:1})}
+  var sum=arr.reduce(function(a,x){return a+x.len*x.f},0),b=total/sum;
+  var shift=G<=5?.12:G<=10?.08:G<=21.1?0:-.05;
+  var ph=[[.70,.76],[.74,.82],[.78,.88]].map(function(p){return [Math.min(p[0]+shift,.97),Math.min(p[1]+shift,.99)]});
+  var cum=0,rows='';
+  arr.forEach(function(x){
+    var pace=b*x.f;cum+=x.len*pace;var p=x.mid<.25?0:x.mid<.8?1:2;
+    rows+='<tr><td class="num">'+(x.len<1?km(G):x.k)+'</td><td class="num">'+mmss(pace)+'</td><td class="num">'+hms(cum)+'</td><td class="num">'+M.hr(ph[p][0])+'–'+M.hr(ph[p][1])+'</td></tr>';
+  });
+  var mins=total/60;
+  var gels=mins>75?Math.floor((mins-25)/40):0;
+  var fluid=Math.round(mins/20*175/50)*50;
+  var kcal=Math.round((+S.weight||0)*G);
+  var h='<div class="card"><h2>Strategi '+distLabel(G)+'</h2><div class="grid">'+
+    '<div class="stat"><span>Target</span><b class="num">'+hms(M.target)+'</b><small>pace '+mmss(M.pace)+'/km</small></div>'+
+    '<div class="stat"><span>Aman</span><b class="num">'+hms(M.safe)+'</b><small>pace '+mmss(M.safe/G)+'/km</small></div>'+
+    (kcal?'<div class="stat"><span>Energi terpakai</span><b class="num">±'+kcal+'</b><small>kkal</small></div>':'')+'</div>'+
+    '<p class="small muted">Tiap kolom "aman" memberi ruang 5% untuk panas dan kondisi yang belum sepenuhnya pulih. Kalau latihan terpanjangmu masih jauh di bawah jarak lomba, ambil angka aman sebagai targetmu.</p>';
+  if(S.runwalk)h+='<p class="note small"><b>Lari-jalan.</b> Lari 4 menit, jalan 1 menit sejak km pertama. Pace di tabel adalah rata-rata termasuk jalan, jadi saat lari bagian "lari"-nya sedikit lebih cepat.</p>';
+  h+='<div class="scroll tall"><table><thead><tr><th>Km</th><th>Pace</th><th>Waktu</th><th>HR</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<p class="small muted">Seperempat awal sengaja lebih lambat, sisanya stabil, lalu naikkan sedikit di akhir bila masih kuat.</p></div>';
+  h+='<div class="card"><h3>Bahan bakar dan cairan</h3><ul class="list small">'+
+    '<li>Makan karbo 2–3 jam sebelum start (nasi, roti, pisang). Jangan coba makanan baru di hari lomba.</li>'+
+    '<li>Minum ±150–200 ml tiap 20 menit, total sekitar '+fluid+' ml selama lari. Tambah elektrolit atau garam bila cuaca panas.</li>'+
+    (gels?'<li>Asupan karbo saat lari: gel, kurma, atau permen tiap 40 menit mulai menit ke-40 (sekitar '+gels+' kali).</li>':'<li>Di bawah 75 menit, air saja sudah cukup bagi kebanyakan orang.</li>')+
+    '</ul></div>';
+  h+='<div class="card"><h3>Hari sebelum dan saat lomba</h3><ul class="list small">'+
+    '<li>H-2 dan H-1: istirahat, tidur cukup, tambah porsi karbo'+(G>=15?' (nasi, pasta, roti)':'')+'.</li>'+
+    '<li>Siapkan sepatu yang sudah sering dipakai, kaus kaki, nomor dada, dan pelumas untuk area gesekan malam sebelumnya.</li>'+
+    '<li>Pemanasan 5–10 menit jalan cepat dan gerakan dinamis. Berangkat lebih pagi atau sore agar tidak terlalu panas.</li>'+
+    '<li>Tahan diri di 3 km pertama. Terasa terlalu pelan di awal itu benar.</li>'+
+    '<li>Kalau HR sudah melewati batas atas sebelum paruh jarak, jalan 1–2 menit dan lanjut.</li></ul></div>';
+  $('#p-hari-h').innerHTML=h;
+}
+function renderDerived(M){
+  var parts=[];
+  if(+S.weight>0&&+S.height>0){var hgt=+S.height/100,bmi=+S.weight/(hgt*hgt);
+    var lab=bmi<18.5?'di bawah normal':bmi<25?'normal':bmi<30?'di atas normal':'tinggi';
+    parts.push('IMT '+km(bmi)+' ('+lab+').')}
+  if(+S.age>0||+S.hrMax>0){var mx=S.hrMax?+S.hrMax:220-(+S.age);
+    parts.push('HR maksimum yang dipakai: '+mx+' bpm'+(+S.hrRest>0?', metode Karvonen dengan HR istirahat '+(+S.hrRest)+' bpm.':'.'))}
+  var el=$('#derived');el.textContent=parts.join(' ');el.hidden=!parts.length;
+}
+function renderStatus(){
+  var m=missing(),el=$('#missing');
+  el.textContent=m.length?'Lengkapi dulu: '+m.join(', ')+'.':(active()?'Rencana aktif. Ubah isian di atas untuk memperbarui rencana.':'Semua data lengkap. Tekan tombol untuk membuat rencana.');
+}
+function renderAll(){
+  var ok=active(),M=ok?model():null;
+  if(ok){renderGoal(M);renderPlan(M);renderZones(M);renderRace(M)}else renderEmpty();
+  renderDerived(M);renderStatus();
+}
+
+/* ---------- calculator ---------- */
+var CALC=[[5,'5K'],[10,'10K'],[21.0975,'Half 21K'],[42.195,'Maraton 42K']];
+function calcA(){
+  var d=num('#cKm'),t=num('#cH')*3600+num('#cM')*60+num('#cS');
+  if(!(d>0&&t>0)){$('#cOut').innerHTML='<p class="muted small">Isi jarak dan waktu.</p>';$('#cTable').innerHTML='';return}
+  $('#cOut').innerHTML='<div class="stat"><span>Pace</span><b class="num">'+mmss(t/d)+'/km</b></div><div class="stat"><span>Kecepatan</span><b class="num">'+km(d/(t/3600))+' km/j</b></div>';
+  var h='<thead><tr><th>Jarak</th><th>Prediksi</th><th>Pace</th></tr></thead><tbody>';
+  CALC.forEach(function(c){var p=t*Math.pow(c[0]/d,1.06);h+='<tr><td>'+c[1]+'</td><td class="num">'+hms(p)+'</td><td class="num">'+mmss(p/c[0])+'/km</td></tr>'});
+  $('#cTable').innerHTML=h+'</tbody>';
+}
+function calcB(){
+  var p=num('#pM')*60+num('#pS');
+  if(!(p>0)){$('#pTable').innerHTML='';return}
+  var h='<thead><tr><th>Jarak</th><th>Waktu finis</th></tr></thead><tbody>';
+  CALC.forEach(function(c){h+='<tr><td>'+c[1]+'</td><td class="num">'+hms(p*c[0])+'</td></tr>'});
+  $('#pTable').innerHTML=h+'</tbody>';
+}
+
+/* ---------- settings form ---------- */
+var FIELDS=['age','weight','height','hrRest','hrMax','refKm','refH','refM','refS','longest','breakWeeks'];
+function fillForm(){
+  FIELDS.forEach(function(k){$('#'+k).value=S[k]});
+  $('#level').value=S.level;$('#runwalk').checked=!!S.runwalk;
+  $('#raceDate').value=S.raceDate;$('#startDate').value=S.startDate;
+  $('#goalCustom').value=S.goal>0?km(S.goal).replace(',','.'):'';
+  drawChips();
+}
+function drawChips(){
+  var g='';GOALS.forEach(function(c){g+='<button type="button" class="chip" data-goal="'+c[0]+'" aria-pressed="'+(Math.abs(S.goal-c[0])<.01)+'">'+c[1]+'</button>'});
+  $('#goalChips').innerHTML=g;
+  var d='';[1,2,3,4,5,6,0].forEach(function(i){d+='<button type="button" class="chip" data-day="'+i+'" aria-pressed="'+(S.days.indexOf(i)>=0)+'">'+DAY[i]+'</button>'});
+  $('#dayChips').innerHTML=d;
+}
+function onField(e){
+  var id=e.target.id;
+  if(FIELDS.indexOf(id)>=0){var v=e.target.value;S[id]=v===''?'':parseFloat(v)}
+  else if(id==='level')S.level=e.target.value;
+  else if(id==='runwalk')S.runwalk=e.target.checked;
+  else if(id==='raceDate')S.raceDate=e.target.value;
+  else if(id==='startDate')S.startDate=e.target.value;
+  else if(id==='goalCustom'){var g=parseFloat(e.target.value);if(g>=1&&g<=100)S.goal=g;else if(e.target.value==='')S.goal=0;drawChips()}
+  else return;
+  save();renderAll();
+}
+
+/* ---------- tabs ---------- */
+var TABS=['rencana','zona','hari-h','kalkulator','atur'];
+function show(t){
+  if(TABS.indexOf(t)<0)t='rencana';
+  TABS.forEach(function(n){$('#p-'+n).hidden=(n!==t)});
+  document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===t?'true':'false')});
+}
+
+/* ---------- boot ---------- */
+fillForm();renderAll();calcA();calcB();
+show(location.hash.slice(1));
+window.addEventListener('hashchange',function(){show(location.hash.slice(1))});
+document.querySelector('.tabs').addEventListener('click',function(e){
+  var b=e.target.closest('.tab');if(!b)return;show(b.dataset.tab);try{location.hash=b.dataset.tab}catch(x){}
+});
+function go(t){show(t);try{location.hash=t}catch(x){}window.scrollTo(0,0)}
+document.querySelector('.wrap').addEventListener('click',function(e){
+  var g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+  var a=e.target.closest('[data-act]');if(!a)return;
+  if(a.dataset.act==='del'){
+    if(!confirmDel){confirmDel=true;renderAll();return}
+    confirmDel=false;S.planOn=false;S.done={};S.goal=0;S.raceDate='';S.startDate='';S.days=[];
+    save();fillForm();renderAll();go('rencana');
+  }else if(a.dataset.act==='cancel'){confirmDel=false;renderAll()}
+});
+$('#makePlan').addEventListener('click',function(){
+  if(missing().length){renderStatus();return}
+  S.planOn=true;confirmDel=false;save();renderAll();go('rencana');
+});
+$('#p-atur').addEventListener('input',onField);
+$('#p-atur').addEventListener('change',onField);
+$('#goalChips').addEventListener('click',function(e){
+  var b=e.target.closest('.chip');if(!b)return;S.goal=parseFloat(b.dataset.goal);
+  $('#goalCustom').value=km(S.goal).replace(',','.');drawChips();save();renderAll();
+});
+$('#dayChips').addEventListener('click',function(e){
+  var b=e.target.closest('.chip');if(!b)return;var d=parseInt(b.dataset.day,10),i=S.days.indexOf(d);
+  if(i>=0){if(S.days.length>1)S.days.splice(i,1)}else S.days.push(d);
+  drawChips();save();renderAll();
+});
+$('#p-rencana').addEventListener('change',function(e){
+  if(e.target.classList.contains('chk')){S.done[e.target.dataset.iso]=e.target.checked;save();updateProg()}
+});
+['#cKm','#cH','#cM','#cS'].forEach(function(s){$(s).addEventListener('input',calcA)});
+['#pM','#pS'].forEach(function(s){$(s).addEventListener('input',calcB)});
+})();
+</script>
